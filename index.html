@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UmbraVTT Online</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LOBBY / AUTH -->
+  <section id="lobby-view">
+    <div class="lobby-card">
+      <div class="lobby-brand">
+        <h1>UMBRA VTT</h1>
+        <span>ONLINE v1</span>
+      </div>
+
+      <div class="tabs">
+        <button id="tab-player" class="active" type="button">Entrar como Jogador</button>
+        <button id="tab-gm" type="button">Acesso do Mestre</button>
+      </div>
+
+      <div id="lobby-error" class="error-box hidden"></div>
+
+      <!-- Painel Jogador -->
+      <form id="form-player-join" class="stack">
+        <label class="field">
+          Código da Sala
+          <input id="join-code" type="text" placeholder="Ex.: X7K2P9" maxlength="10" required />
+        </label>
+        <label class="field">
+          Seu Apelido
+          <input id="join-nick" type="text" placeholder="Ex.: Miguel / Detetive" maxlength="28" required />
+        </label>
+        <button class="primary" type="submit">Entrar na Mesa</button>
+        <p class="muted">Acesso livre via sessão anônima. O Mestre vincula seu token dentro da sala.</p>
+      </form>
+
+      <!-- Painel Mestre (Login) -->
+      <div id="gm-auth-box" class="stack hidden">
+        <form id="form-gm-login" class="stack">
+          <label class="field">
+            E-mail do Mestre
+            <input id="gm-email" type="email" placeholder="mestre@email.com" required />
+          </label>
+          <label class="field">
+            Senha
+            <input id="gm-pass" type="password" placeholder="Mínimo 6 caracteres" minlength="6" required />
+          </label>
+          <div class="row">
+            <button id="btn-gm-login" class="primary" type="submit" style="flex:1">Entrar</button>
+            <button id="btn-gm-signup" type="button" style="flex:1">Criar Conta</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Painel Mestre (Salas) -->
+      <div id="gm-rooms-box" class="stack hidden">
+        <div class="row between">
+          <span class="muted">Mestre: <strong id="gm-user-email" style="color:var(--text-0)"></strong></span>
+          <button id="btn-gm-logout" class="sm danger" type="button">Sair</button>
+        </div>
+
+        <form id="form-create-room" class="row">
+          <input id="new-room-name" type="text" placeholder="Nome da nova campanha" required />
+          <button class="primary" type="submit">Criar Sala</button>
+        </form>
+
+        <div id="gm-rooms-list" class="room-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORKSPACE VTT -->
+  <div id="app-view" class="hidden">
+    <header id="topbar">
+      <div class="top-group">
+        <strong style="letter-spacing:0.06em">UMBRA</strong>
+        <button id="room-code-btn" class="sm mono" title="Copiar link de convite">------</button>
+        <span id="role-badge" class="badge">JOGADOR</span>
+
+        <div class="divider-v gm-only"></div>
+        <select id="scene-select" class="gm-only" title="Cena ativa"></select>
+        <button id="btn-new-scene" class="sm gm-only" title="Nova cena vazia">+ Cena</button>
+        <button id="btn-demo-scene" class="sm gm-only" title="Carregar Mansão Sombria">Demo</button>
+        <button id="btn-del-scene" class="sm danger gm-only" title="Excluir cena atual">×</button>
+      </div>
+
+      <div class="top-group">
+        <button class="tool-btn active" data-tool="select" title="Selecionar / Mover (V)">Mover</button>
+        <button class="tool-btn" data-tool="pan" title="Arrastar Mapa (H ou Botão Direito)">Mapa</button>
+        <button class="tool-btn" data-tool="ruler" title="Régua de Distância (R)">Régua</button>
+        <button class="tool-btn" data-tool="ping" title="Ping no Mapa (P)">Ping</button>
+
+        <div class="divider-v gm-only"></div>
+        <button class="tool-btn gm-only" data-tool="wall" title="Desenhar Parede (W)">Parede</button>
+        <button class="tool-btn gm-only" data-tool="door" title="Desenhar Porta (D)">Porta</button>
+        <button class="tool-btn gm-only" data-tool="erase" title="Apagar Parede/Porta (X)">Apagar</button>
+
+        <div class="divider-v gm-only"></div>
+        <button id="btn-player-preview" class="sm gm-only" title="Visualizar como jogador">Visão Jogador</button>
+        <button id="btn-reset-fog" class="sm gm-only" title="Limpar névoa explorada">Reset Névoa</button>
+      </div>
+
+      <div class="top-group">
+        <button id="btn-toggle-init" class="sm" title="Rastreador de Iniciativa (I)">Iniciativa</button>
+        <button id="btn-toggle-dice" class="sm" title="Rolador de Dados">Dados</button>
+        <button id="btn-export-json" class="sm gm-only" title="Exportar backup .json">Exportar</button>
+        <button id="btn-import-json" class="sm gm-only" title="Importar backup .json">Importar</button>
+        <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        <button id="btn-toggle-sidebar" class="sm">Painel</button>
+        <button id="btn-leave-room" class="sm danger">Sair</button>
+      </div>
+    </header>
+
+    <div id="main-area">
+      <div id="canvas-wrap">
+        <canvas id="vtt-canvas"></canvas>
+
+        <!-- Barra de Iniciativa -->
+        <div id="init-bar" class="hidden">
+          <span class="section-title">INI</span>
+          <div id="init-entries"></div>
+          <div id="init-gm-controls" class="row gm-only">
+            <button id="btn-init-prev" class="sm" title="Turno anterior">◀</button>
+            <button id="btn-init-next" class="sm primary" title="Próximo turno">▶</button>
+            <button id="btn-init-import" class="sm" title="Importar tokens da cena com 1d20">+ Tokens (d20)</button>
+            <button id="btn-init-add" class="sm" title="Adicionar combatente manual">+ Manual</button>
+            <button id="btn-init-clear" class="sm danger" title="Limpar lista">Limpar</button>
+          </div>
+        </div>
+
+        <!-- Rolador de Dados -->
+        <div id="dice-panel" class="hidden">
+          <div class="row between">
+            <span class="section-title">Rolador de Dados</span>
+            <button id="btn-close-dice" class="sm">×</button>
+          </div>
+          <div class="dice-grid">
+            <button class="sm dice-quick" data-dice="1d4">d4</button>
+            <button class="sm dice-quick" data-dice="1d6">d6</button>
+            <button class="sm dice-quick" data-dice="1d8">d8</button>
+            <button class="sm dice-quick" data-dice="1d10">d10</button>
+            <button class="sm dice-quick" data-dice="1d12">d12</button>
+            <button class="sm dice-quick" data-dice="1d20">d20</button>
+            <button class="sm dice-quick" data-dice="1d100">d100</button>
+            <button class="sm dice-quick" data-dice="2d6">2d6</button>
+          </div>
+          <form id="form-dice" class="row">
+            <input id="dice-expr" type="text" placeholder="Ex.: 1d20+5 ou 3d6" value="1d20" />
+            <button class="primary sm" type="submit">Rolar</button>
+          </form>
+          <div id="dice-log"></div>
+        </div>
+      </div>
+
+      <!-- Painel Lateral -->
+      <aside id="sidebar">
+        <div class="side-tabs">
+          <button class="side-tab active" data-pane="pane-tokens">Tokens</button>
+          <button class="side-tab gm-only" data-pane="pane-scene">Cena</button>
+          <button class="side-tab" data-pane="pane-room">Mesa</button>
+        </div>
+
+        <div class="side-body">
+          <!-- ABA TOKENS -->
+          <div id="pane-tokens" class="stack">
+            <div class="section-box gm-only">
+              <span class="section-title">Novo Token</span>
+              <input id="tk-new-name" type="text" placeholder="Nome do personagem / inimigo" />
+              <div class="row">
+                <select id="tk-new-type">
+                  <option value="ally">Aliado (Visão 360°)</option>
+                  <option value="enemy">Inimigo (Cone FOV)</option>
+                </select>
+                <input id="tk-new-color" type="color" value="#38bdf8" style="width:42px;height:30px;padding:2px" />
+              </div>
+              <label class="field">
+                Dono (Jogador)
+                <select id="tk-new-owner"></select>
+              </label>
+              <label class="field">
+                Silhueta PNG (opcional, com transparência)
+                <input id="tk-new-file" type="file" accept="image/png,image/webp,image/jpeg" />
+              </label>
+              <button id="btn-add-token" class="primary" type="button">Adicionar no Centro</button>
+            </div>
+
+            <div class="section-box">
+              <span class="section-title">Tokens na Cena</span>
+              <div id="token-list" class="stack"></div>
+            </div>
+
+            <div id="token-inspector" class="section-box hidden">
+              <div class="row between">
+                <span class="section-title">Token Selecionado</span>
+                <button id="btn-tk-delete" class="sm danger gm-only" type="button">Excluir</button>
+              </div>
+              <label class="field gm-only">
+                Nome
+                <input id="ed-tk-name" type="text" />
+              </label>
+              <div class="row gm-only">
+                <label class="field" style="flex:1">
+                  Tipo
+                  <select id="ed-tk-type">
+                    <option value="ally">Aliado</option>
+                    <option value="enemy">Inimigo</option>
+                  </select>
+                </label>
+                <label class="field" style="width:60px">
+                  Cor
+                  <input id="ed-tk-color" type="color" style="height:30px;padding:2px" />
+                </label>
+              </div>
+              <label class="field gm-only">
+                Dono (Quem pode mover)
+                <select id="ed-tk-owner"></select>
+              </label>
+              <label class="field gm-only">
+                Escala da Silhueta: <span id="ed-tk-scale-val" class="mono">100%</span>
+                <input id="ed-tk-scale" type="range" min="100" max="220" step="5" value="100" />
+              </label>
+              <div class="row gm-only">
+                <label class="field" style="flex:1">
+                  Visão (m)
+                  <input id="ed-tk-range" type="number" min="1" max="100" step="1" value="12" />
+                </label>
+                <label class="field" style="flex:1">
+                  Ângulo FOV (°)
+                  <input id="ed-tk-fov" type="number" min="20" max="360" step="5" value="360" />
+                </label>
+              </div>
+              <label class="field">
+                Direção (Facing): <span id="ed-tk-facing-val" class="mono">0°</span>
+                <input id="ed-tk-facing" type="range" min="0" max="359" step="1" value="0" />
+              </label>
+              <button id="btn-open-calibrator" class="gm-only" type="button">Calibrar Direção do FOV</button>
+              <label class="check-row gm-only">
+                <span>Oculto dos jogadores</span>
+                <input id="ed-tk-hidden" type="checkbox" />
+              </label>
+              <label class="field gm-only">
+                Trocar Silhueta PNG
+                <input id="ed-tk-file" type="file" accept="image/png,image/webp,image/jpeg" />
+              </label>
+            </div>
+          </div>
+
+          <!-- ABA CENA (GM) -->
+          <div id="pane-scene" class="stack hidden gm-only">
+            <div class="section-box">
+              <span class="section-title">Mapa da Cena</span>
+              <label class="field">
+                Nome da Cena
+                <input id="sc-name" type="text" />
+              </label>
+              <label class="field">
+                Subir Imagem (converte p/ WebP)
+                <input id="sc-map-file" type="file" accept="image/*" />
+              </label>
+              <div class="row">
+                <label class="field" style="flex:1">
+                  Grid (px)
+                  <input id="sc-grid-size" type="number" min="16" max="256" step="2" value="64" />
+                </label>
+                <label class="field" style="flex:1">
+                  Metros / Célula
+                  <input id="sc-grid-meters" type="number" min="0.5" max="20" step="0.5" value="1.5" />
+                </label>
+              </div>
+              <label class="check-row">
+                <span>Mostrar Grade</span>
+                <input id="sc-show-grid" type="checkbox" checked />
+              </label>
+              <label class="check-row">
+                <span>Alinhar Tokens ao Grid</span>
+                <input id="sc-snap-grid" type="checkbox" />
+              </label>
+              <label class="check-row">
+                <span>Iluminação / Raycasting 2D</span>
+                <input id="sc-dynamic-vision" type="checkbox" checked />
+              </label>
+              <label class="check-row">
+                <span>Memória de Névoa Explorada</span>
+                <input id="sc-explored-fog" type="checkbox" checked />
+              </label>
+              <button id="btn-save-scene-cfg" class="primary" type="button">Aplicar na Cena</button>
+            </div>
+
+            <div class="section-box">
+              <span class="section-title">Paredes e Portas</span>
+              <p class="muted">
+                No modo <strong>Mover</strong>, clique em qualquer porta para abrir ou fechar (somente Mestre).
+              </p>
+              <div class="row">
+                <button id="btn-clear-walls" class="sm danger" type="button" style="flex:1">Limpar Paredes</button>
+                <button id="btn-clear-doors" class="sm danger" type="button" style="flex:1">Limpar Portas</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA MESA -->
+          <div id="pane-room" class="stack">
+            <div class="section-box">
+              <span class="section-title">Convite da Sala</span>
+              <p class="muted">Envie o link abaixo para os jogadores entrarem com código + apelido:</p>
+              <div class="row">
+                <input id="invite-link-input" type="text" readonly class="mono" />
+                <button id="btn-copy-invite" class="sm primary" type="button">Copiar</button>
+              </div>
+            </div>
+
+            <div class="section-box">
+              <span class="section-title">Participantes Online</span>
+              <div id="online-list" class="stack"></div>
+            </div>
+
+            <div class="section-box">
+              <span class="section-title">Atalhos</span>
+              <div class="muted stack" style="gap:4px">
+                <span><strong>Botão Direito / Meio:</strong> Arrastar mapa</span>
+                <span><strong>Scroll:</strong> Zoom no cursor</span>
+                <span><strong>Q / E:</strong> Girar token selecionado</span>
+                <span><strong>I:</strong> Mostrar/ocultar iniciativa</span>
+                <span><strong>V / H / R / P:</strong> Mover, Mapa, Régua, Ping</span>
+                <span class="gm-only"><strong>W / D / X:</strong> Parede, Porta, Apagar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer id="statusbar">
+      <div>
+        <span id="conn-dot" class="status-dot"></span>
+        <span id="conn-label">Desconectado</span>
+        <span style="margin:0 8px">|</span>
+        <span id="tool-hint">Arraste tokens ou clique em portas (Mestre).</span>
+      </div>
+      <div class="row">
+        <span id="coord-label" class="mono">0, 0</span>
+        <span style="margin:0 4px">|</span>
+        <button id="btn-reset-zoom" class="sm mono">100%</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL CALIBRADOR DE DIREÇÃO FOV -->
+  <div id="calibrator-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row between">
+        <span class="section-title">Calibrador de Direção do FOV</span>
+        <button id="btn-close-calibrator" class="sm" type="button">×</button>
+      </div>
+      <p class="muted">
+        Clique ou arraste no círculo indicando para onde a frente da silhueta está olhando.
+      </p>
+      <canvas id="calibrator-canvas" width="260" height="260"></canvas>
+      <div class="row between">
+        <span class="muted">Offset calibrado: <strong id="cal-deg-label" class="mono" style="color:var(--accent-hi)">0°</strong></span>
+        <div class="row">
+          <button id="btn-cal-reset" class="sm" type="button">Zerar</button>
+          <button id="btn-cal-save" class="sm primary" type="button">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
