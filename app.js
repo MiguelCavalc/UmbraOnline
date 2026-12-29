@@ -256,6 +256,9 @@ async function enterRoom(roomId, user, nickname, isGM) {
     state.initiative = snap.initiative || { entries: [], current_turn: 0 };
     state.selectedTokenId = null;
 
+    state.bundles = isGM ? await net.listBundles() : [];
+    state.selectedBundleId = state.bundles[0]?.id || null;
+    
     document.body.classList.toggle('role-player', !isGM);
     $('lobby-view').classList.add('hidden');
     $('app-view').classList.remove('hidden');
