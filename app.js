@@ -23,6 +23,10 @@ const state = {
   initiative: { entries: [], current_turn: 0 },
   diceLog: [],
   pings: [],
+  tokens: [],
+  bundles: [],
+  selectedBundleId: null,
+  members: [],
 
   tool: 'select', // select | pan | ruler | ping | wall | door | erase
   selectedTokenId: null,
