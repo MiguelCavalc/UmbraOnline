@@ -412,6 +412,7 @@ function refreshAllUI() {
   populateOwnerSelects();
   renderTokenList();
   renderTokenInspector();
+  renderBundles();
   renderInitiative();
   renderOnlineList();
 }
