@@ -2081,4 +2081,242 @@ async function boot() {
   requestAnimationFrame(renderFrame);
 }
 
+// ---------- Bundles de Personagens ----------
+
+function tokenToPreset(tk) {
+  const meta = getTokenMeta(tk);
+  return {
+    id: crypto.randomUUID(),
+    name: tk.name || 'Token',
+    image_url: tk.image_url || null,
+    scale: tk.scale ?? 1.0,
+    facing_deg: tk.facing_deg ?? 0,
+    fov_offset_deg: tk.fov_offset_deg ?? 0,
+    is_hidden: Boolean(tk.is_hidden),
+    meta: {
+      type: meta.type,
+      color: meta.color,
+      visionMeters: meta.visionMeters,
+      fovDeg: meta.fovDeg,
+    },
+  };
+}
+
+function getSelectedBundle() {
+  return state.bundles.find((b) => b.id === state.selectedBundleId) || null;
+}
+
+function renderBundles() {
+  if (!state.isGM) return;
+
+  const selMain = $('bd-select');
+  const selTarget = $('ed-tk-bundle-target');
+
+  if (!state.bundles.length) {
+    selMain.innerHTML = '<option value="">Nenhum bundle criado</option>';
+    selTarget.innerHTML = '<option value="">Crie um bundle na aba Bundles</option>';
+    $('bd-items-list').innerHTML = '<span class="muted">Crie seu primeiro bundle acima.</span>';
+    return;
+  }
+
+  if (!state.bundles.some((b) => b.id === state.selectedBundleId)) {
+    state.selectedBundleId = state.bundles[0].id;
+  }
+
+  for (const sel of [selMain, selTarget]) {
+    const prev = sel === selMain ? state.selectedBundleId : sel.value;
+    sel.innerHTML = '';
+    for (const b of state.bundles) {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = `${b.name} (${(b.items || []).length})`;
+      if (b.id === prev) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+  selMain.value = state.selectedBundleId;
+
+  const bundle = getSelectedBundle();
+  const list = $('bd-items-list');
+  list.innerHTML = '';
+
+  const items = bundle?.items || [];
+  if (!items.length) {
+    list.innerHTML = '<span class="muted">Bundle vazio. Selecione um token na cena e clique em Salvar.</span>';
+    return;
+  }
+
+  for (const preset of items) {
+    const meta = preset.meta || {};
+    const card = document.createElement('div');
+    card.className = 'bundle-card';
+
+    const thumbHtml = preset.image_url
+      ? `<img class="bundle-thumb" src="${preset.image_url}" alt="" />`
+      : `<div class="bundle-thumb" style="border-color:${meta.color || '#38bdf8'};color:${meta.color || '#38bdf8'}">${(preset.name || '?').slice(0, 2).toUpperCase()}</div>`;
+
+    const pct = Math.round((preset.scale || 1) * 100);
+    const fovInfo = `${meta.visionMeters || 12}m · ${meta.fovDeg || 360}° · cal ${Math.round(preset.fov_offset_deg || 0)}°`;
+
+    card.innerHTML = `
+      ${thumbHtml}
+      <div class="bundle-meta">
+        <strong class="b-name"></strong>
+        <span class="muted mono">${pct}% · ${fovInfo}</span>
+      </div>
+      <div class="row">
+        <button class="sm primary btn-spawn-one" type="button" title="Inserir na cena">+</button>
+        <button class="sm danger btn-rm-preset" type="button" title="Remover do bundle">×</button>
+      </div>
+    `;
+    card.querySelector('.b-name').textContent = preset.name;
+
+    card.querySelector('.btn-spawn-one').onclick = () => spawnPresetsInScene([preset]);
+    card.querySelector('.btn-rm-preset').onclick = async () => {
+      const nextItems = items.filter((it) => it.id !== preset.id);
+      const updated = await net.updateBundle(bundle.id, { items: nextItems });
+      bundle.items = updated.items;
+      renderBundles();
+    };
+
+    list.appendChild(card);
+  }
+}
+
+async function spawnPresetsInScene(presets) {
+  if (!state.scene || !presets.length) return;
+  try {
+    const rect = canvas.getBoundingClientRect();
+    const center = screenToWorld(rect.width / 2, rect.height / 2);
+    const spacing = Math.round((state.scene.grid_size || 64) * 1.25);
+    const cols = Math.ceil(Math.sqrt(presets.length));
+
+    let lastCreatedId = null;
+
+    for (let i = 0; i < presets.length; i++) {
+      const p = presets[i];
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const offsetX = (col - (cols - 1) / 2) * spacing;
+      const offsetY = (row - (Math.ceil(presets.length / cols) - 1) / 2) * spacing;
+
+      const tk = await net.createToken(state.scene.id, {
+        name: p.name,
+        owner_id: null,
+        image_url: p.image_url || null,
+        x: Math.round(center.x + offsetX),
+        y: Math.round(center.y + offsetY),
+        scale: p.scale ?? 1.0,
+        facing_deg: p.facing_deg ?? 0,
+        fov_offset_deg: p.fov_offset_deg ?? 0,
+        is_hidden: Boolean(p.is_hidden),
+        meta: p.meta || { type: 'ally', color: '#38bdf8', visionMeters: 12, fovDeg: 360 },
+      });
+
+      if (!state.tokens.some((t) => t.id === tk.id)) state.tokens.push(tk);
+      lastCreatedId = tk.id;
+    }
+
+    state.selectedTokenId = lastCreatedId;
+    net.sendSyncHint('sync:tokens');
+    renderTokenList();
+    renderTokenInspector();
+    showToast(
+      presets.length === 1
+        ? `"${presets[0].name}" inserido na cena.`
+        : `${presets.length} personagens inseridos na cena.`
+    );
+  } catch (err) {
+    showToast(`Erro ao inserir bundle: ${err.message}`);
+  }
+}
+
+$('bd-select').onchange = (e) => {
+  state.selectedBundleId = e.target.value;
+  renderBundles();
+};
+
+$('btn-bd-create').onclick = async () => {
+  const name = $('bd-new-name').value.trim();
+  if (!name) {
+    showToast('Digite um nome para o bundle.');
+    return;
+  }
+  try {
+    const created = await net.createBundle(name, []);
+    state.bundles.unshift(created);
+    state.selectedBundleId = created.id;
+    $('bd-new-name').value = '';
+    renderBundles();
+    showToast(`Bundle "${name}" criado.`);
+  } catch (err) {
+    showToast(`Erro ao criar bundle: ${err.message}`);
+  }
+};
+
+$('btn-bd-from-scene').onclick = async () => {
+  if (!state.tokens.length) {
+    showToast('Não há tokens na cena atual para salvar.');
+    return;
+  }
+  const name = $('bd-new-name').value.trim() || `${state.scene.name} (Bundle)`;
+  try {
+    const presets = state.tokens.map(tokenToPreset);
+    const created = await net.createBundle(name, presets);
+    state.bundles.unshift(created);
+    state.selectedBundleId = created.id;
+    $('bd-new-name').value = '';
+    renderBundles();
+    showToast(`Bundle "${name}" salvo com ${presets.length} personagens.`);
+  } catch (err) {
+    showToast(`Erro ao salvar cena como bundle: ${err.message}`);
+  }
+};
+
+$('btn-bd-delete').onclick = async () => {
+  const bundle = getSelectedBundle();
+  if (!bundle) return;
+  if (!confirm(`Excluir o bundle "${bundle.name}"?`)) return;
+  try {
+    await net.deleteBundle(bundle.id);
+    state.bundles = state.bundles.filter((b) => b.id !== bundle.id);
+    state.selectedBundleId = state.bundles[0]?.id || null;
+    renderBundles();
+    showToast('Bundle excluído.');
+  } catch (err) {
+    showToast(`Erro ao excluir bundle: ${err.message}`);
+  }
+};
+
+$('btn-bd-spawn-all').onclick = () => {
+  const bundle = getSelectedBundle();
+  if (!bundle || !bundle.items?.length) {
+    showToast('O bundle selecionado está vazio.');
+    return;
+  }
+  spawnPresetsInScene(bundle.items);
+};
+
+$('btn-tk-save-bundle').onclick = async () => {
+  const tk = state.tokens.find((t) => t.id === state.selectedTokenId);
+  const bundleId = $('ed-tk-bundle-target').value;
+  if (!tk) return;
+  if (!bundleId) {
+    showToast('Crie um bundle primeiro na aba Bundles.');
+    return;
+  }
+  const bundle = state.bundles.find((b) => b.id === bundleId);
+  if (!bundle) return;
+
+  try {
+    const nextItems = [...(bundle.items || []), tokenToPreset(tk)];
+    const updated = await net.updateBundle(bundle.id, { items: nextItems });
+    bundle.items = updated.items;
+    renderBundles();
+    showToast(`"${tk.name}" salvo no bundle "${bundle.name}".`);
+  } catch (err) {
+    showToast(`Erro ao salvar no bundle: ${err.message}`);
+  }
+};
+
 boot();
