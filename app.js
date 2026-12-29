@@ -40,6 +40,8 @@ const state = {
     startScreenY: 0,
     startWorldX: 0,
     startWorldY: 0,
+    rawWorldX: 0,
+    rawWorldY: 0,
     curWorldX: 0,
     curWorldY: 0,
     camStartX: 0,
@@ -984,6 +986,28 @@ function renderFrame() {
     }
   }
 
+  if (!asPlayer && (state.tool === 'wall' || state.tool === 'door')) {
+    const anchors = new Set();
+    ctx.save();
+    for (const [segments, color] of [[walls, '#38bdf8'], [doors, '#f59e0b']]) {
+      ctx.fillStyle = '#090b0f';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2 / state.cam.zoom;
+      for (const segment of segments) {
+        for (const point of [[segment.x1, segment.y1], [segment.x2, segment.y2]]) {
+          const key = `${point[0]},${point[1]}`;
+          if (anchors.has(key)) continue;
+          anchors.add(key);
+          ctx.beginPath();
+          ctx.arc(point[0], point[1], 6 / state.cam.zoom, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   // 8. Preview de desenho (parede, porta ou régua)
   if (state.pointer.down && (state.pointer.mode === 'draw-wall' || state.pointer.mode === 'draw-door')) {
     ctx.strokeStyle = state.pointer.mode === 'draw-door' ? '#f59e0b' : '#38bdf8';
@@ -1080,6 +1104,28 @@ function hitTestDoor(wx, wy) {
   return doors.find((d) => distToSegment(wx, wy, d) <= tol) || null;
 }
 
+function updateDrawingEndpoint(x, y, constrain) {
+  const origin = { x: state.pointer.startWorldX, y: state.pointer.startWorldY };
+  let axis = null;
+  if (constrain) {
+    axis = Math.abs(x - origin.x) >= Math.abs(y - origin.y) ? 'horizontal' : 'vertical';
+    if (axis === 'horizontal') y = origin.y;
+    else x = origin.x;
+  }
+
+  const snapped = snapEndpoint(
+    x,
+    y,
+    state.scene.walls || [],
+    state.scene.doors || [],
+    12 / state.cam.zoom,
+    axis,
+    origin
+  );
+  state.pointer.curWorldX = snapped.x;
+  state.pointer.curWorldY = snapped.y;
+}
+
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 canvas.addEventListener('pointerdown', async (e) => {
@@ -1098,6 +1144,8 @@ canvas.addEventListener('pointerdown', async (e) => {
   state.pointer.startWorldY = w.y;
   state.pointer.curWorldX = w.x;
   state.pointer.curWorldY = w.y;
+  state.pointer.rawWorldX = w.x;
+  state.pointer.rawWorldY = w.y;
 
   // Botão direito / meio ou ferramenta Mapa => Pan
   if (e.button === 1 || e.button === 2 || state.tool === 'pan') {
@@ -1126,7 +1174,13 @@ canvas.addEventListener('pointerdown', async (e) => {
   }
 
   if (state.isGM && (state.tool === 'wall' || state.tool === 'door')) {
-    const snapped = snapEndpoint(w.x, w.y, state.scene.walls || [], state.scene.doors || []);
+    const snapped = snapEndpoint(
+      w.x,
+      w.y,
+      state.scene.walls || [],
+      state.scene.doors || [],
+      12 / state.cam.zoom
+    );
     state.pointer.startWorldX = snapped.x;
     state.pointer.startWorldY = snapped.y;
     state.pointer.curWorldX = snapped.x;
@@ -1207,6 +1261,8 @@ canvas.addEventListener('pointermove', (e) => {
   $('coord-label').textContent = `${Math.round(w.x)}, ${Math.round(w.y)}`;
 
   if (!state.pointer.down) return;
+  state.pointer.rawWorldX = w.x;
+  state.pointer.rawWorldY = w.y;
   if (Math.hypot(sx - state.pointer.startScreenX, sy - state.pointer.startScreenY) > 3) {
     state.pointer.moved = true;
   }
@@ -1224,9 +1280,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
 
   if (state.pointer.mode === 'draw-wall' || state.pointer.mode === 'draw-door') {
-    const snapped = snapEndpoint(w.x, w.y, state.scene.walls || [], state.scene.doors || []);
-    state.pointer.curWorldX = snapped.x;
-    state.pointer.curWorldY = snapped.y;
+    updateDrawingEndpoint(w.x, w.y, e.shiftKey);
     return;
   }
 
@@ -1253,6 +1307,11 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', async (e) => {
   if (!state.pointer.down) return;
   const mode = state.pointer.mode;
+  if (mode === 'draw-wall' || mode === 'draw-door') {
+    const rect = canvas.getBoundingClientRect();
+    const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    updateDrawingEndpoint(w.x, w.y, e.shiftKey);
+  }
   state.pointer.down = false;
   state.pointer.mode = null;
 
@@ -1312,6 +1371,20 @@ canvas.addEventListener(
   },
   { passive: false }
 );
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Shift' && state.pointer.down &&
+    (state.pointer.mode === 'draw-wall' || state.pointer.mode === 'draw-door')) {
+    updateDrawingEndpoint(state.pointer.rawWorldX, state.pointer.rawWorldY, true);
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'Shift' && state.pointer.down &&
+    (state.pointer.mode === 'draw-wall' || state.pointer.mode === 'draw-door')) {
+    updateDrawingEndpoint(state.pointer.rawWorldX, state.pointer.rawWorldY, false);
+  }
+});
 
 // ---------- Calibrador Visual de Direção FOV ----------
 
@@ -1545,8 +1618,8 @@ function setTool(tool) {
     pan: 'Arraste o mapa para navegar. Scroll para zoom.',
     ruler: 'Clique e arraste para medir distâncias em metros e quadrados.',
     ping: 'Clique no mapa para enviar um ping sincronizado.',
-    wall: 'Clique e arraste para criar paredes (bloqueiam visão).',
-    door: 'Clique e arraste para criar portas interativas.',
+    wall: 'Arraste para criar paredes; Shift alinha na horizontal/vertical. Pontos mostram onde conectar.',
+    door: 'Arraste entre pontos de engate para cobrir uma abertura; Shift alinha na horizontal/vertical.',
     erase: 'Clique sobre uma parede ou porta para remover.',
   };
   $('tool-hint').textContent = hints[tool] || '';
