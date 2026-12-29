@@ -159,6 +159,7 @@
       <aside id="sidebar">
         <div class="side-tabs">
           <button class="side-tab active" data-pane="pane-tokens">Tokens</button>
+          <button class="side-tab gm-only" data-pane="pane-bundles">Bundles</button>
           <button class="side-tab gm-only" data-pane="pane-scene">Cena</button>
           <button class="side-tab" data-pane="pane-room">Mesa</button>
         </div>
@@ -196,6 +197,13 @@
               <div class="row between">
                 <span class="section-title">Token Selecionado</span>
                 <button id="btn-tk-delete" class="sm danger gm-only" type="button">Excluir</button>
+              </div>
+            <div class="stack gm-only" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
+                <span class="section-title">Guardar em Bundle</span>
+                <div class="row">
+                  <select id="ed-tk-bundle-target"></select>
+                  <button id="btn-tk-save-bundle" class="sm primary" type="button">Salvar</button>
+                </div>
               </div>
               <label class="field gm-only">
                 Nome
@@ -247,7 +255,34 @@
               </label>
             </div>
           </div>
-
+          <!-- ABA BUNDLES (GM) -->
+          <div id="pane-bundles" class="stack hidden gm-only">
+            <div class="section-box">
+              <span class="section-title">Criar Bundle</span>
+              <input id="bd-new-name" type="text" placeholder="Ex.: Agentes, Investigadores, Cultistas" />
+              <div class="row">
+                <button id="btn-bd-create" class="sm primary" type="button" style="flex:1">Criar Vazio</button>
+                <button id="btn-bd-from-scene" class="sm" type="button" style="flex:1" title="Salva todos os tokens desta cena em um novo bundle">Salvar Cena</button>
+              </div>
+            </div>
+          
+            <div class="section-box">
+              <div class="row between">
+                <span class="section-title">Bundle Selecionado</span>
+                <button id="btn-bd-delete" class="sm danger" type="button">Excluir</button>
+              </div>
+              <select id="bd-select"></select>
+              <button id="btn-bd-spawn-all" class="primary" type="button">Inserir Todos na Cena</button>
+            </div>
+          
+            <div class="section-box">
+              <span class="section-title">Personagens no Bundle</span>
+              <p class="muted">
+                Dica: configure escala, ícone e calibrador de visão no mapa e clique em <strong>Salvar</strong> no inspetor do token para guardar aqui.
+              </p>
+              <div id="bd-items-list" class="stack"></div>
+            </div>
+          </div>
           <!-- ABA CENA (GM) -->
           <div id="pane-scene" class="stack hidden gm-only">
             <div class="section-box">
