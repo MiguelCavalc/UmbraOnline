@@ -396,3 +396,66 @@ export async function uploadDataUrlWebP(dataUrl, roomId, kind = 'map') {
   const blob = await res.blob();
   return uploadAssetWebP(blob, roomId, kind);
 }
+
+// ---------- Bundles de Personagens (Global do Mestre) ----------
+
+export async function listBundles() {
+  const session = await getSession();
+  if (!session?.user) return [];
+  const { data, error } = await supabase
+    .from('token_bundles')
+    .select('*')
+    .eq('gm_id', session.user.id)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createBundle(name, items = []) {
+  const session = await getSession();
+  if (!session?.user) throw new Error('Sessão do Mestre não encontrada.');
+  const { data, error } = await supabase
+    .from('token_bundles')
+    .insert({ gm_id: session.user.id, name, items })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateBundle(bundleId, patch) {
+  const { data, error } = await supabase
+    .from('token_bundles')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', bundleId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteBundle(bundleId) {
+  const { error } = await supabase
+    .from('token_bundles')
+    .delete()
+    .eq('id', bundleId);
+  if (error) throw error;
+}
+
+export async function uploadBundleAssetWebP(file) {
+  const session = await getSession();
+  if (!session?.user) throw new Error('Sessão do Mestre não encontrada.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const { blob, width, height } = await compressBitmapToWebP(bitmap, 512, 0.9);
+    const path = `bundles/${session.user.id}/${crypto.randomUUID()}.webp`;
+    const { error } = await supabase.storage
+      .from('vtt-assets')
+      .upload(path, blob, { contentType: 'image/webp', upsert: false });
+    if (error) throw error;
+    const { data } = supabase.storage.from('vtt-assets').getPublicUrl(path);
+    return { url: data.publicUrl, width, height };
+  } finally {
+    bitmap.close?.();
+  }
+}
