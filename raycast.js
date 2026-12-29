@@ -155,7 +155,7 @@ export function distToSegment(px, py, seg) {
 /**
  * Gruda a ponta da parede/porta em vértices próximos para evitar vazamento de luz.
  */
-export function snapEndpoint(x, y, walls, doors, threshold = 14) {
+export function snapEndpoint(x, y, walls, doors, threshold = 14, axis = null, origin = null) {
   let bestX = x;
   let bestY = y;
   let bestD = threshold;
@@ -163,17 +163,20 @@ export function snapEndpoint(x, y, walls, doors, threshold = 14) {
   const list = [...walls, ...doors];
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
-    const d1 = Math.hypot(x - s.x1, y - s.y1);
-    if (d1 < bestD) {
-      bestD = d1;
-      bestX = s.x1;
-      bestY = s.y1;
-    }
-    const d2 = Math.hypot(x - s.x2, y - s.y2);
-    if (d2 < bestD) {
-      bestD = d2;
-      bestX = s.x2;
-      bestY = s.y2;
+    for (const point of [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }]) {
+      if (axis === 'horizontal' && Math.abs(point.y - origin.y) > 1.5) continue;
+      if (axis === 'vertical' && Math.abs(point.x - origin.x) > 1.5) continue;
+
+      const candidate = {
+        x: axis === 'vertical' ? origin.x : point.x,
+        y: axis === 'horizontal' ? origin.y : point.y,
+      };
+      const d = Math.hypot(x - candidate.x, y - candidate.y);
+      if (d < bestD) {
+        bestD = d;
+        bestX = candidate.x;
+        bestY = candidate.y;
+      }
     }
   }
   return { x: bestX, y: bestY };
