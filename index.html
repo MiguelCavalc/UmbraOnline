@@ -49,8 +49,8 @@
             <input id="gm-pass" type="password" placeholder="Mínimo 6 caracteres" minlength="6" required />
           </label>
           <div class="row">
-            <button id="btn-gm-login" class="primary" type="submit" style="flex:1">Entrar</button>
-            <button id="btn-gm-signup" type="button" style="flex:1">Criar Conta</button>
+            <button id="btn-gm-login" class="primary flex-1" type="submit">Entrar</button>
+            <button id="btn-gm-signup" class="flex-1" type="button">Criar Conta</button>
           </div>
         </form>
       </div>
@@ -58,7 +58,7 @@
       <!-- Painel Mestre (Salas) -->
       <div id="gm-rooms-box" class="stack hidden">
         <div class="row between">
-          <span class="muted">Mestre: <strong id="gm-user-email" style="color:var(--text-0)"></strong></span>
+          <span class="muted">Mestre: <strong id="gm-user-email" class="text-primary"></strong></span>
           <button id="btn-gm-logout" class="sm danger" type="button">Sair</button>
         </div>
 
@@ -76,7 +76,7 @@
   <div id="app-view" class="hidden">
     <header id="topbar">
       <div class="top-group">
-        <strong style="letter-spacing:0.06em">UMBRA</strong>
+        <strong>UMBRA</strong>
         <button id="room-code-btn" class="sm mono" title="Copiar link de convite">------</button>
         <span id="role-badge" class="badge">JOGADOR</span>
 
@@ -175,7 +175,7 @@
                   <option value="ally">Aliado (Visão 360°)</option>
                   <option value="enemy">Inimigo (Cone FOV)</option>
                 </select>
-                <input id="tk-new-color" type="color" value="#38bdf8" style="width:42px;height:30px;padding:2px" />
+                <input id="tk-new-color" class="color-picker" type="color" value="#38bdf8" />
               </div>
               <label class="field">
                 Dono (Jogador)
@@ -198,7 +198,7 @@
                 <span class="section-title">Token Selecionado</span>
                 <button id="btn-tk-delete" class="sm danger gm-only" type="button">Excluir</button>
               </div>
-            <div class="stack gm-only" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
+            <div class="stack gm-only bundle-save">
                 <span class="section-title">Guardar em Bundle</span>
                 <div class="row">
                   <select id="ed-tk-bundle-target"></select>
@@ -210,16 +210,16 @@
                 <input id="ed-tk-name" type="text" />
               </label>
               <div class="row gm-only">
-                <label class="field" style="flex:1">
+                <label class="field flex-1">
                   Tipo
                   <select id="ed-tk-type">
                     <option value="ally">Aliado</option>
                     <option value="enemy">Inimigo</option>
                   </select>
                 </label>
-                <label class="field" style="width:60px">
+                <label class="field field-color">
                   Cor
-                  <input id="ed-tk-color" type="color" style="height:30px;padding:2px" />
+                  <input id="ed-tk-color" class="color-picker" type="color" />
                 </label>
               </div>
               <label class="field gm-only">
@@ -231,11 +231,11 @@
                 <input id="ed-tk-scale" type="range" min="100" max="220" step="5" value="100" />
               </label>
               <div class="row gm-only">
-                <label class="field" style="flex:1">
+                <label class="field flex-1">
                   Visão (m)
                   <input id="ed-tk-range" type="number" min="1" max="100" step="1" value="12" />
                 </label>
-                <label class="field" style="flex:1">
+                <label class="field flex-1">
                   Ângulo FOV (°)
                   <input id="ed-tk-fov" type="number" min="20" max="360" step="5" value="360" />
                 </label>
@@ -261,8 +261,8 @@
               <span class="section-title">Criar Bundle</span>
               <input id="bd-new-name" type="text" placeholder="Ex.: Agentes, Investigadores, Cultistas" />
               <div class="row">
-                <button id="btn-bd-create" class="sm primary" type="button" style="flex:1">Criar Vazio</button>
-                <button id="btn-bd-from-scene" class="sm" type="button" style="flex:1" title="Salva todos os tokens desta cena em um novo bundle">Salvar Cena</button>
+                <button id="btn-bd-create" class="sm primary flex-1" type="button">Criar Vazio</button>
+                <button id="btn-bd-from-scene" class="sm flex-1" type="button" title="Salva todos os tokens desta cena em um novo bundle">Salvar Cena</button>
               </div>
             </div>
           
@@ -296,11 +296,11 @@
                 <input id="sc-map-file" type="file" accept="image/*" />
               </label>
               <div class="row">
-                <label class="field" style="flex:1">
+                <label class="field flex-1">
                   Grid (px)
                   <input id="sc-grid-size" type="number" min="16" max="256" step="2" value="64" />
                 </label>
-                <label class="field" style="flex:1">
+                <label class="field flex-1">
                   Metros / Célula
                   <input id="sc-grid-meters" type="number" min="0.5" max="20" step="0.5" value="1.5" />
                 </label>
@@ -330,8 +330,8 @@
                 No modo <strong>Mover</strong>, clique em qualquer porta para abrir ou fechar (somente Mestre).
               </p>
               <div class="row">
-                <button id="btn-clear-walls" class="sm danger" type="button" style="flex:1">Limpar Paredes</button>
-                <button id="btn-clear-doors" class="sm danger" type="button" style="flex:1">Limpar Portas</button>
+                <button id="btn-clear-walls" class="sm danger flex-1" type="button">Limpar Paredes</button>
+                <button id="btn-clear-doors" class="sm danger flex-1" type="button">Limpar Portas</button>
               </div>
             </div>
           </div>
@@ -354,7 +354,7 @@
 
             <div class="section-box">
               <span class="section-title">Atalhos</span>
-              <div class="muted stack" style="gap:4px">
+              <div class="muted stack shortcut-list">
                 <span><strong>Botão Direito / Meio:</strong> Arrastar mapa</span>
                 <span><strong>Scroll:</strong> Zoom no cursor</span>
                 <span><strong>Q / E:</strong> Girar token selecionado</span>
@@ -372,12 +372,12 @@
       <div>
         <span id="conn-dot" class="status-dot"></span>
         <span id="conn-label">Desconectado</span>
-        <span style="margin:0 8px">|</span>
+        <span class="status-separator">|</span>
         <span id="tool-hint">Arraste tokens ou clique em portas (Mestre).</span>
       </div>
       <div class="row">
         <span id="coord-label" class="mono">0, 0</span>
-        <span style="margin:0 4px">|</span>
+        <span class="coord-separator">|</span>
         <button id="btn-reset-zoom" class="sm mono">100%</button>
       </div>
     </footer>
@@ -395,7 +395,7 @@
       </p>
       <canvas id="calibrator-canvas" width="260" height="260"></canvas>
       <div class="row between">
-        <span class="muted">Offset calibrado: <strong id="cal-deg-label" class="mono" style="color:var(--accent-hi)">0°</strong></span>
+        <span class="muted">Offset calibrado: <strong id="cal-deg-label" class="mono accent-text">0°</strong></span>
         <div class="row">
           <button id="btn-cal-reset" class="sm" type="button">Zerar</button>
           <button id="btn-cal-save" class="sm primary" type="button">Salvar</button>
