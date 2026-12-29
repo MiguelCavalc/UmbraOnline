@@ -1796,7 +1796,7 @@ document.querySelectorAll('.side-tab').forEach((tab) => {
   tab.onclick = () => {
     document.querySelectorAll('.side-tab').forEach((t) => t.classList.remove('active'));
     tab.classList.add('active');
-    ['pane-tokens', 'pane-scene', 'pane-room'].forEach((id) => {
+    ['pane-tokens', 'pane-bundles', 'pane-scene', 'pane-room'].forEach((id) => {
       $(id).classList.toggle('hidden', id !== tab.dataset.pane);
     });
   };
